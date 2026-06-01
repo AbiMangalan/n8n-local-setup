@@ -2,11 +2,14 @@
 
 This repository contains the configuration to set up and run a local, optimized **n8n** instance using Docker.
 
+> [!NOTE]
+> **For AI Coding Agents (e.g., Claude Code, Aider):** All commands in this guide are structured to be directly executable via PowerShell (for Windows steps) or Bash (for WSL2 steps). Silent CLI installers are preferred where possible.
+
 ---
 
 ## 🚀 Quick Start (For this Repository)
 
-Once you have cloned this repository and completed the pre-requisite installations (see below), you can start n8n by running:
+Once you have cloned this repository and completed the prerequisite installations (see below), you can start n8n by running:
 ```bash
 docker compose up -d
 ```
@@ -17,119 +20,104 @@ The editor will be accessible at: **`http://localhost:5678`**
 ## 📋 System Prerequisites
 Before beginning the setup, verify the following hardware configurations:
 *   **Operating System:** Windows 10 (Build 19041+) or Windows 11.
-*   **Hardware Virtualization:** Must be enabled in your CPU/BIOS settings.
-    *   *To Verify:* Open Task Manager (`Ctrl + Shift + Esc`), click the **Performance** tab -> **CPU**, and confirm **Virtualization: Enabled** is shown.
+*   **Hardware Virtualization:** Must be enabled in CPU/BIOS settings.
+    *   *Agent check command:* Run `Get-CimInstance -ClassName Win32_Processor | Select-Object -Property VirtualizationFirmwareEnabled` in PowerShell.
 
 ---
 
 ## 🛠️ Phase 1: WSL 2 (Windows Subsystem for Linux) Setup
 
-Docker Desktop relies on WSL 2 to host Linux-based containers natively. We will install WSL 2 and optimize its resource consumption so Windows does not experience performance degradation.
-
 ### 1. Install WSL 2
-1. Search for **PowerShell** in the Windows Start menu, right-click, and select **Run as Administrator**.
-2. Run the installation command:
-   ```powershell
-   wsl --install
-   ```
-3. **Restart the computer.**
-4. After restarting, a Linux console (usually Ubuntu) will launch automatically. Enter a **username** and **password** of your choice to complete the installation.
+Run this command in an Administrator PowerShell session:
+```powershell
+wsl --install
+```
+*Note: A system reboot is required after this command completes. Once rebooted, the user must complete the Ubuntu UNIX username/password prompt.*
 
 ### 2. Optimize WSL 2 Resource Usage (`.wslconfig`)
-By default, WSL 2 can consume up to 50% of your system RAM. To prevent your Windows host from lagging, we will create a configuration file to cap resource usage.
+To prevent WSL from consuming excessive host RAM, create the `.wslconfig` file in the Windows user profile folder.
 
-1. Open PowerShell and run the following command to create/open your WSL config file:
-   ```powershell
-   notepad "$env:USERPROFILE\.wslconfig"
-   ```
-2. Paste the following configuration, adjusting the memory cap based on your system (e.g., set `memory=4GB` if your PC has 8GB RAM, or `memory=8GB` if it has 16GB+ RAM):
-   ```ini
-   [wsl2]
-   # Limit memory and CPU core usage
-   memory=8GB
-   processors=4
-   swap=4GB
+**Agent/PowerShell commands to create the file:**
+```powershell
+$configContent = @"
+[wsl2]
+memory=8GB
+processors=4
+swap=4GB
+autoMemoryReclaim=gradual
+sparseVhd=true
+localhostForwarding=true
 
-   # Enable automatic memory reclamation
-   autoMemoryReclaim=gradual
-   sparseVhd=true
-   localhostForwarding=true
+[boot]
+systemd=true
+"@
 
-   [boot]
-   # Enable systemd for native service management
-   systemd=true
-   ```
-3. Save the file and close Notepad.
-4. Restart WSL to apply the changes by running this in PowerShell:
-   ```powershell
-   wsl --shutdown
-   ```
+Set-Content -Path "$env:USERPROFILE\.wslconfig" -Value $configContent
+```
+Restart WSL to apply the configuration:
+```powershell
+wsl --shutdown
+```
 
 ---
 
 ## 🐳 Phase 2: Installing Docker Desktop
 
-Docker Desktop manages the n8n application environment.
+To install Docker Desktop silently without manual UI downloads:
 
-1. Download the installer from the official portal: [Docker Desktop for Windows](https://www.docker.com/products/docker-desktop/).
-2. Run `Docker Desktop Installer.exe`.
-3. **Important:** Ensure the checkbox for **"Use WSL 2 instead of Hyper-V (recommended)"** is checked.
-4. Follow the installer prompts and click **Close and restart** if prompted.
-5. Launch Docker Desktop and accept the subscription agreement.
-6. Open **Settings** (gear icon in the top right) -> **Resources** -> **WSL Integration**.
-7. Ensure **"Enable integration with my default WSL distro"** is checked. Turn on the toggle for your specific distribution (e.g., `Ubuntu`).
-8. Click **Apply & restart**.
-9. In a fresh command line, verify the installation:
-   ```powershell
-   docker compose version
-   ```
+**Agent/PowerShell command (automated via WinGet):**
+```powershell
+winget install --id Docker.DockerDesktop -e --accept-package-agreements --accept-source-agreements
+```
+
+### Enable WSL 2 Integration
+1. Open Docker Desktop.
+2. Go to **Settings** (gear icon) -> **Resources** -> **WSL Integration**.
+3. Toggle integration for your default distro (e.g., `Ubuntu`) and click **Apply & restart**.
 
 ---
 
 ## 📁 Phase 3: Cloning & Running n8n in WSL 2
 
-We will store our files directly inside the WSL 2 filesystem (e.g., `/home/username/`) instead of Windows paths (`C:\`) to eliminate file access latency and permission issues.
+Store files directly inside the WSL 2 Linux filesystem (e.g., `~/`) for optimal database performance and to prevent filesystem permission errors.
 
-### 1. Create the Directory and Clone
-Open your Ubuntu/WSL terminal and run:
+### 1. Clone the repository in WSL 2 (Bash terminal)
 ```bash
-git clone <your-github-repo-url> ~/n8n
+git clone git@github.com:AbiMangalan/n8n-local-setup.git ~/n8n
 cd ~/n8n
 ```
 
-### 2. Configure environment variables (Optional)
+### 2. Configure Environment Variables (Optional)
 If you want to customize your timezone or secrets, edit the `docker-compose.yml` file:
 ```bash
 nano docker-compose.yml
 ```
-Adjust the `GENERIC_TIMEZONE` or the `N8N_ENCRYPTION_KEY` variables as needed.
+Adjust `GENERIC_TIMEZONE`, `TZ`, and `N8N_ENCRYPTION_KEY` as needed.
 
 ### 3. Launch n8n
-Run the following command to pull n8n and launch it in the background:
+Run the following command to pull and start the container:
 ```bash
 docker compose up -d
 ```
-You can now access n8n at: **`http://localhost:5678`**
+The web editor will load at: **`http://localhost:5678`**
 
 ---
 
 ## 🏁 Phase 4: Ideal Post-Launch Configuration & GTM Workflow Setup
 
-Once n8n is running, perform the following setup steps to make the instance production-ready and optimize the learning environment:
+Once n8n is running, complete the following configuration steps:
 
 ### 1. Set Up the Owner Account
-* On first load, n8n will prompt you to register an Owner Account.
-* Use a strong password. This secures your workflows and credentials from unauthorized local access.
+* Access `http://localhost:5678` and register the primary admin account to secure the editor.
 
 ### 2. Establish Credential Discipline
-* **Never Hardcode Keys:** GTM integrations involve HubSpot, Stripe, Salesforce, Slack, etc. Never hardcode API keys or OAuth secrets in HTTP Request nodes.
-* **Use Credentials Section:** Always use n8n’s native **Credentials** manager. This encrypts credentials on disk using the `N8N_ENCRYPTION_KEY` configured in your docker-compose file.
+* Never hardcode API keys or credentials directly inside workflow nodes (e.g., HubSpot, Stripe, Slack).
+* Use n8n’s native **Credentials** manager, which automatically encrypts them on disk using the `N8N_ENCRYPTION_KEY`.
 
 ### 3. Build a Global Error Trigger Workflow
-RevOps operations depend on zero-downtime automation. If a sync fails, you need to know immediately.
-* **Action:** Create a separate workflow containing the **Error Trigger** node.
-* **Logic:** Connect this node to a **Slack** or **Email** node to ping you whenever any workflow fails.
-* **Configuration:** Go to your main workflows, open their settings (top right gear icon), and set **Error Workflow** to reference this error-handling workflow.
+* Create a separate workflow containing the **Error Trigger** node.
+* Connect this node to your communication tool (e.g., Slack, Email) to alert you whenever any workflow fails.
+* In your primary workflows, go to **Settings** (gear icon) and set **Error Workflow** to reference this error handler.
 
 ---
 
