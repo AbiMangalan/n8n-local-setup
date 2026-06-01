@@ -1,0 +1,11 @@
+# Local n8n data directory (contains SQLite database, encryption keys, and active sessions)
+n8n_data/
+
+# IDE and tool configuration folders
+.antigravitycli/
+.idea/
+.vscode/
+
+# OS files
+.DS_Store
+Thumbs.db
